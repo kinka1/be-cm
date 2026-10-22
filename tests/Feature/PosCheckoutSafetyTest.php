@@ -7,17 +7,16 @@ use App\Models\Category;
 use App\Models\Employee;
 use App\Models\PosCart;
 use App\Models\PosModifier;
-use App\Models\Product;
-use App\Models\Role;
 use App\Models\Store;
-use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Laravel\Sanctum\Sanctum;
+use Tests\Concerns\CreatesPosContext;
 use Tests\TestCase;
 
 class PosCheckoutSafetyTest extends TestCase
 {
+    use CreatesPosContext;
     use RefreshDatabase;
 
     protected function setUp(): void
@@ -133,7 +132,7 @@ class PosCheckoutSafetyTest extends TestCase
         ])->assertOk();
 
         $this->assertDatabaseCount('pos_cart_items', 1);
-        $this->assertSame('3.00', DB::table('pos_cart_items')->value('quantity'));
+        $this->assertEquals(3, (float) DB::table('pos_cart_items')->value('quantity'));
     }
 
     public function test_cart_sync_allows_same_product_with_different_modifier_as_separate_lines(): void
@@ -170,7 +169,7 @@ class PosCheckoutSafetyTest extends TestCase
         ])->assertUnprocessable();
 
         $this->assertDatabaseCount('pos_cart_items', 1);
-        $this->assertSame('1.00', DB::table('pos_cart_items')->value('quantity'));
+        $this->assertEquals(1, (float) DB::table('pos_cart_items')->value('quantity'));
     }
 
     public function test_checkout_copies_cart_modifiers_to_order_detail_modifiers(): void
@@ -277,7 +276,7 @@ class PosCheckoutSafetyTest extends TestCase
         ])->assertOk();
 
         $this->assertDatabaseCount('pos_cart_items', 1);
-        $this->assertSame('3.00', DB::table('pos_cart_items')->value('quantity'));
+        $this->assertEquals(3, (float) DB::table('pos_cart_items')->value('quantity'));
     }
 
     public function test_cart_sync_same_custom_name_with_different_price_creates_separate_lines(): void
@@ -353,54 +352,7 @@ class PosCheckoutSafetyTest extends TestCase
             'idempotency_key' => 'mixed-checkout',
         ])->assertCreated();
 
-        $this->assertSame('60000.00', $response->json('data.total_amount'));
-    }
-
-    private function posContext(): array
-    {
-        $store = Store::query()->create(['store_name' => 'Calon Mantu', 'code' => 'CM'.uniqid(), 'is_active' => true]);
-        $role = Role::query()->create(['role_name' => 'operator'.uniqid(), 'permissions' => json_encode([])]);
-        $employee = Employee::query()->create([
-            'store_id' => $store->id,
-            'full_name' => 'Operator A',
-            'email' => 'operator'.uniqid().'@example.com',
-            'join_date' => now()->toDateString(),
-            'role_id' => $role->id,
-            'status' => 'active',
-        ]);
-        $user = User::factory()->create([
-            'employee_id' => $employee->id,
-            'current_store_id' => $store->id,
-            'username' => 'operator'.uniqid(),
-        ]);
-        DB::table('employee_store')->insert([
-            'employee_id' => $employee->id,
-            'store_id' => $store->id,
-            'created_at' => now(),
-            'updated_at' => now(),
-        ]);
-        $category = Category::query()->create(['store_id' => $store->id, 'category_name' => 'Premium Series'.uniqid()]);
-        $product = Product::query()->create([
-            'store_id' => $store->id,
-            'product_name' => 'Americano',
-            'sku' => 'SKU'.uniqid(),
-            'category_id' => $category->id,
-            'product_type' => 'menu',
-            'unit_of_measure' => 'pcs',
-            'current_stock' => 100,
-            'selling_price' => 10000,
-            'is_active' => true,
-        ]);
-        $session = CashierSession::query()->create([
-            'store_id' => $store->id,
-            'employee_id' => $employee->id,
-            'opened_by' => $employee->id,
-            'opening_cash' => 500000,
-            'status' => 'open',
-            'opened_at' => now(),
-        ]);
-
-        return compact('store', 'role', 'employee', 'user', 'category', 'product', 'session');
+        $this->assertEquals(60000, (float) $response->json('data.total_amount'));
     }
 
     private function modifierFor(Store $store, Category $category, string $name): PosModifier

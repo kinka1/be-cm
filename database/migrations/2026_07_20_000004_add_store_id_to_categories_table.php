@@ -11,7 +11,9 @@ return new class extends Migration
     {
         $defaultStoreId = DB::table('stores')->where('code', 'MAIN')->value('id');
 
-        $hasCategoryNameUnique = collect(DB::select("SHOW INDEX FROM categories WHERE Key_name = 'categories_category_name_unique'"))->isNotEmpty();
+        // SHOW INDEX is MySQL-only; the create migration never adds this index, so SQLite never has it.
+        $hasCategoryNameUnique = DB::getDriverName() === 'mysql'
+            && collect(DB::select("SHOW INDEX FROM categories WHERE Key_name = 'categories_category_name_unique'"))->isNotEmpty();
 
         Schema::table('categories', function (Blueprint $table) {
             $table->foreignId('store_id')->nullable()->after('id')->constrained('stores')->nullOnDelete();

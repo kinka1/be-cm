@@ -33,10 +33,13 @@ return new class extends Migration
             $table->foreignId('current_store_id')->nullable()->after('employee_id')->constrained('stores')->nullOnDelete();
         });
 
-        DB::table('users')
-            ->join('employees', 'employees.id', '=', 'users.employee_id')
-            ->whereNotNull('employees.store_id')
-            ->update(['users.current_store_id' => DB::raw('employees.store_id')]);
+        // UPDATE ... JOIN backfill is MySQL-only; a fresh SQLite (test) database has no users to backfill.
+        if (DB::getDriverName() === 'mysql') {
+            DB::table('users')
+                ->join('employees', 'employees.id', '=', 'users.employee_id')
+                ->whereNotNull('employees.store_id')
+                ->update(['users.current_store_id' => DB::raw('employees.store_id')]);
+        }
     }
 
     public function down(): void

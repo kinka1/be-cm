@@ -42,6 +42,8 @@ return [
             'journal_mode' => null,
             'synchronous' => null,
             'transaction_mode' => 'DEFERRED',
+            // Schema rebuilds (rename __temp__ table) must not re-validate the stock_report view.
+            'pragmas' => ['legacy_alter_table' => 'ON'],
         ],
 
         'mysql' => [

@@ -1,12 +1,26 @@
 <?php
 
 use Illuminate\Database\Migrations\Migration;
+use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
 {
     public function up(): void
     {
+        if (DB::getDriverName() !== 'mysql') {
+            // SQLite (tests): widen the enum CHECK through a table rebuild; the triggers are MySQL-only.
+            Schema::table('orders', function (Blueprint $table) {
+                $table->enum('payment_method', ['qris', 'cash', 'transfer'])->nullable()->change();
+            });
+            Schema::table('payments', function (Blueprint $table) {
+                $table->enum('payment_method', ['qris', 'cash', 'transfer'])->change();
+            });
+
+            return;
+        }
+
         DB::statement("ALTER TABLE orders MODIFY payment_method ENUM('qris', 'cash', 'transfer') NULL");
         DB::statement("ALTER TABLE payments MODIFY payment_method ENUM('qris', 'cash', 'transfer') NOT NULL");
 
@@ -62,6 +76,10 @@ return new class extends Migration
 
     public function down(): void
     {
+        if (DB::getDriverName() !== 'mysql') {
+            return;
+        }
+
         DB::unprepared('DROP TRIGGER IF EXISTS trg_orders_before_insert');
         DB::unprepared('DROP TRIGGER IF EXISTS trg_orders_before_update');
 

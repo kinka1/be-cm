@@ -14,10 +14,13 @@ return new class extends Migration
             $table->index(['store_id', 'date']);
         });
 
-        DB::table('attendances')
-            ->join('employees', 'employees.id', '=', 'attendances.employee_id')
-            ->whereNotNull('employees.store_id')
-            ->update(['attendances.store_id' => DB::raw('employees.store_id')]);
+        // UPDATE ... JOIN backfill is MySQL-only; a fresh SQLite (test) database has no attendances to backfill.
+        if (DB::getDriverName() === 'mysql') {
+            DB::table('attendances')
+                ->join('employees', 'employees.id', '=', 'attendances.employee_id')
+                ->whereNotNull('employees.store_id')
+                ->update(['attendances.store_id' => DB::raw('employees.store_id')]);
+        }
     }
 
     public function down(): void

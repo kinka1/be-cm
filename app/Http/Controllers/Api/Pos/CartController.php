@@ -197,7 +197,7 @@ class CartController extends Controller
         $this->authorizeActiveCart($request, $cart);
 
         $data = $request->validate([
-            'items' => ['required', 'array'],
+            'items' => ['present', 'array'],
             'items.*.type' => ['nullable', 'in:menu,custom'],
             'items.*.product_id' => ['nullable', 'integer'],
             'items.*.custom_name' => ['nullable', 'string', 'max:255'],
@@ -305,7 +305,9 @@ class CartController extends Controller
 
     public function checkoutCart(Request $request, PosCart $cart, CreateCashierOrderService $service): JsonResponse
     {
-        $this->authorizeActiveCart($request, $cart);
+        // Ownership only: a retry after a successful checkout (cart already checked_out) must
+        // still reach the idempotency check and get the original order back.
+        $this->authorizeCart($request, $cart);
 
         $data = $request->validate([
             'order_type' => ['required', 'in:dine_in_cashier,takeaway'],
