@@ -21,6 +21,7 @@ use App\Http\Controllers\Api\Pos\OrderController;
 use App\Http\Controllers\Api\Pos\OrderPaymentStatusController;
 use App\Http\Controllers\Api\Pos\OrderStatusController;
 use App\Http\Controllers\Api\Pos\PaymentMethodController;
+use App\Http\Controllers\Api\Pos\PosSyncController;
 use App\Http\Controllers\Api\Pos\PublicOrderStatusController;
 use App\Http\Controllers\Api\Pos\QrOrderController;
 use App\Http\Controllers\Api\RecipeController;
@@ -168,6 +169,7 @@ Route::prefix('pos')->group(function () {
         Route::get('cashier-sessions/{cashierSession}/orders', [CashierSessionController::class, 'orders']);
         Route::get('cashier-sessions/{cashierSession}/cash-movements', [CashierSessionController::class, 'cashMovements']);
         Route::post('cashier-orders', [CashierOrderController::class, 'store']);
+        Route::post('sync', [PosSyncController::class, 'store']);
         Route::get('orders', [OrderController::class, 'index']);
         Route::get('orders/paginated', [OrderController::class, 'paginated']);
         Route::patch('orders/{order}/payment-status', [OrderPaymentStatusController::class, 'update']);

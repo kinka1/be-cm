@@ -9,6 +9,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 class CashierSession extends Model
 {
     protected $fillable = [
+        'client_id',
         'store_id',
         'employee_id',
         'opened_by',
@@ -22,6 +23,8 @@ class CashierSession extends Model
         'closed_at',
         'opening_notes',
         'closing_notes',
+        'client_summary',
+        'summary_mismatch',
     ];
 
     protected function casts(): array
@@ -29,6 +32,8 @@ class CashierSession extends Model
         return [
             'opened_at' => 'datetime',
             'closed_at' => 'datetime',
+            'client_summary' => 'array',
+            'summary_mismatch' => 'boolean',
         ];
     }
 

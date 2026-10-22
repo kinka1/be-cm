@@ -5,10 +5,14 @@ namespace App\Services\Pos;
 use App\Models\Order;
 use App\Models\Recipe;
 use App\Models\StockTransaction;
+use Carbon\CarbonInterface;
 
 class StockDeductionService
 {
-    public function deduct(Order $order): void
+    /**
+     * @param  CarbonInterface|null  $at  when the sale happened; defaults to now (offline sync passes the tablet's sale time)
+     */
+    public function deduct(Order $order, ?CarbonInterface $at = null): void
     {
         $order->loadMissing('details.product');
 
@@ -20,17 +24,17 @@ class StockDeductionService
             $recipes = Recipe::query()->where('product_id', $detail->product_id)->get();
 
             if ($recipes->isEmpty()) {
-                $this->createTransaction($order, $detail->product_id, (float) $detail->quantity);
+                $this->createTransaction($order, $detail->product_id, (float) $detail->quantity, $at);
                 continue;
             }
 
             foreach ($recipes as $recipe) {
-                $this->createTransaction($order, $recipe->ingredient_id, (float) $recipe->quantity_needed * (float) $detail->quantity);
+                $this->createTransaction($order, $recipe->ingredient_id, (float) $recipe->quantity_needed * (float) $detail->quantity, $at);
             }
         }
     }
 
-    private function createTransaction(Order $order, int $productId, float $quantity): void
+    private function createTransaction(Order $order, int $productId, float $quantity, ?CarbonInterface $at): void
     {
         StockTransaction::create([
             'store_id' => $order->store_id,
@@ -41,7 +45,7 @@ class StockDeductionService
             'reference_id' => $order->id,
             'employee_id' => $order->employee_id,
             'notes' => "Auto deduct from paid order {$order->order_number}",
-            'transaction_date' => now(),
+            'transaction_date' => $at ?? now(),
             'created_at' => now(),
         ]);
     }

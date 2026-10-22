@@ -4577,6 +4577,84 @@
                 ]
             }
         },
+        "/api/pos/sync": {
+            "post": {
+                "tags": [
+                    "POS"
+                ],
+                "summary": "Sync offline POS entries (session open, order, cash movement, session close)",
+                "description": "Processes up to 20 entries in order, one DB transaction per entry. local_id (UUID) is the idempotency key: resending the same entry returns the stored result with duplicate=true; the same local_id with a different payload is rejected (local_id_reused). A valid request always returns 200 with one result per entry (status ok|rejected|retry). Payload shapes and result codes: POS_OFFLINE_SYNC_API.md.",
+                "operationId": "27772b969b6c55148a94f38154af8b24",
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "required": [
+                                    "store_id",
+                                    "entries"
+                                ],
+                                "properties": {
+                                    "store_id": {
+                                        "type": "integer",
+                                        "example": 1
+                                    },
+                                    "entries": {
+                                        "type": "array",
+                                        "items": {
+                                            "required": [
+                                                "local_id",
+                                                "type",
+                                                "payload"
+                                            ],
+                                            "properties": {
+                                                "local_id": {
+                                                    "type": "string",
+                                                    "format": "uuid",
+                                                    "example": "3f8b1c2e-6a1d-4f5e-9b7a-1c2d3e4f5a6b"
+                                                },
+                                                "type": {
+                                                    "type": "string",
+                                                    "enum": [
+                                                        "session_open",
+                                                        "order",
+                                                        "cash_movement",
+                                                        "session_close"
+                                                    ]
+                                                },
+                                                "payload": {
+                                                    "description": "Shape depends on type, see POS_OFFLINE_SYNC_API.md section 4.3",
+                                                    "type": "object"
+                                                }
+                                            },
+                                            "type": "object"
+                                        },
+                                        "maxItems": 20
+                                    }
+                                },
+                                "type": "object"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Per-entry results in request order: {local_id, status: ok|rejected|retry, server_id, order_number, price_mismatch, summary_mismatch, duplicate, code, message}"
+                    },
+                    "403": {
+                        "description": "store_id is not accessible for this user"
+                    },
+                    "422": {
+                        "description": "Invalid request shape (more than 20 entries, local_id not a UUID, unknown type) or user without employee"
+                    }
+                },
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ]
+            }
+        },
         "/api/pos/orders": {
             "get": {
                 "tags": [
@@ -4618,6 +4696,16 @@
                             "type": "string",
                             "format": "date",
                             "example": "2026-08-13"
+                        }
+                    },
+                    {
+                        "name": "search",
+                        "in": "query",
+                        "description": "Partial match on order_number or client_order_number (temporary number printed by an offline tablet).",
+                        "required": false,
+                        "schema": {
+                            "type": "string",
+                            "example": "T1-261011-0042"
                         }
                     }
                 ],
@@ -4677,6 +4765,16 @@
                             "type": "string",
                             "format": "date",
                             "example": "2026-08-13"
+                        }
+                    },
+                    {
+                        "name": "search",
+                        "in": "query",
+                        "description": "Partial match on order_number or client_order_number (temporary number printed by an offline tablet).",
+                        "required": false,
+                        "schema": {
+                            "type": "string",
+                            "example": "T1-261011-0042"
                         }
                     },
                     {

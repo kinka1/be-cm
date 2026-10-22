@@ -5,12 +5,17 @@ namespace App\Http\Controllers\Api\Pos;
 use App\Http\Controllers\Controller;
 use App\Models\CashierCashMovement;
 use App\Models\CashierSession;
+use App\Services\Pos\CashierSessionSummaryService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
 class CashierSessionController extends Controller
 {
+    public function __construct(private readonly CashierSessionSummaryService $summaries)
+    {
+    }
+
     public function index(Request $request): JsonResponse
     {
         $query = CashierSession::query()->with(['store', 'employee'])->orderByDesc('opened_at');
@@ -115,7 +120,7 @@ class CashierSessionController extends Controller
             'closing_notes' => ['nullable', 'string'],
         ]);
 
-        $summary = $this->summaryData($cashierSession);
+        $summary = $this->summaries->summarize($cashierSession);
         $closingCash = (float) $data['closing_cash'];
 
         $cashierSession->update([
@@ -133,7 +138,7 @@ class CashierSessionController extends Controller
 
     public function summary(CashierSession $cashierSession): JsonResponse
     {
-        return response()->json(['status' => 'sukses', 'message' => 'ok', 'data' => $this->summaryData($cashierSession)]);
+        return response()->json(['status' => 'sukses', 'message' => 'ok', 'data' => $this->summaries->summarize($cashierSession)]);
     }
 
     public function orders(Request $request, CashierSession $cashierSession): JsonResponse
@@ -148,7 +153,7 @@ class CashierSessionController extends Controller
     public function printSummary(CashierSession $cashierSession): JsonResponse
     {
         $cashierSession->load(['store', 'employee']);
-        $summary = $this->summaryData($cashierSession);
+        $summary = $this->summaries->summarize($cashierSession);
 
         return response()->json([
             'status' => 'sukses',
@@ -193,37 +198,6 @@ class CashierSessionController extends Controller
             'message' => 'ok',
             'data' => $cashierSession->cashMovements()->orderByDesc('created_at')->paginate($request->integer('per_page', 15)),
         ]);
-    }
-
-    private function summaryData(CashierSession $session): array
-    {
-        $orders = $session->orders()->where('payment_status', 'paid');
-        $cashSales = (float) (clone $orders)->where('payment_method', 'cash')->sum('total_amount');
-        $qrisSales = (float) (clone $orders)->where('payment_method', 'qris')->sum('total_amount');
-        $transferSales = (float) (clone $orders)->where('payment_method', 'transfer')->sum('total_amount');
-        $cashIn = (float) $session->cashMovements()->where('type', 'cash_in')->sum('amount');
-        $cashOut = (float) $session->cashMovements()->where('type', 'cash_out')->sum('amount');
-        $openingCash = (float) $session->opening_cash;
-        $expectedCash = $openingCash + $cashSales + $cashIn - $cashOut;
-
-        return [
-            'cashier_session_id' => $session->id,
-            'store_id' => $session->store_id,
-            'employee_id' => $session->employee_id,
-            'status' => $session->status,
-            'opened_at' => $session->opened_at,
-            'closed_at' => $session->closed_at,
-            'opening_cash' => $openingCash,
-            'cash_sales' => $cashSales,
-            'qris_sales' => $qrisSales,
-            'transfer_sales' => $transferSales,
-            'cash_in' => $cashIn,
-            'cash_out' => $cashOut,
-            'expected_cash' => $expectedCash,
-            'closing_cash' => $session->closing_cash === null ? null : (float) $session->closing_cash,
-            'cash_difference' => $session->cash_difference === null ? null : (float) $session->cash_difference,
-            'total_orders' => (clone $orders)->count(),
-        ];
     }
 
     private function employeeId(Request $request): ?int

@@ -10,8 +10,10 @@ use Illuminate\Database\Eloquent\Model;
 class Order extends Model
 {
     protected $fillable = [
+        'client_id',
         'store_id',
         'order_number',
+        'client_order_number',
         'table_id',
         'table_label',
         'order_type',
@@ -28,7 +30,16 @@ class Order extends Model
         'payment_method',
         'payment_status',
         'order_status',
+        'price_mismatch',
     ];
+
+    protected function casts(): array
+    {
+        // Only the new flag: other columns keep their current JSON shape for existing clients.
+        return [
+            'price_mismatch' => 'boolean',
+        ];
+    }
 
     public function store(): BelongsTo
     {

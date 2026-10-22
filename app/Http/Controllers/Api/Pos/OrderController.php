@@ -65,6 +65,14 @@ class OrderController extends Controller
             $query->whereDate('order_date', $request->string('date'));
         }
 
+        // Receipts may show either the server number or the tablet's temporary number.
+        if ($request->filled('search')) {
+            $search = trim((string) $request->string('search'));
+            $query->where(fn (Builder $builder) => $builder
+                ->where('order_number', 'like', "%{$search}%")
+                ->orWhere('client_order_number', 'like', "%{$search}%"));
+        }
+
         return $query;
     }
 }

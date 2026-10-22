@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 class CashierCashMovement extends Model
 {
     protected $fillable = [
+        'client_id',
         'cashier_session_id',
         'store_id',
         'employee_id',
