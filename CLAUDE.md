@@ -37,7 +37,7 @@ Every endpoint returns the same envelope, and the wording is Indonesian:
 { "status": "sukses" | "gagal", "message": "ok", "data": null }
 ```
 
-Failures are produced centrally: `bootstrap/app.php` renders `ValidationException` and any `HttpExceptionInterface` into that envelope for `api/*` requests. Controllers therefore just `throw ValidationException::withMessages([...])` (services do the same) instead of hand-building error responses. Validation messages shown to users are written in Indonesian.
+Failures are produced centrally: `bootstrap/app.php` renders `ValidationException` and any `HttpExceptionInterface` into that envelope for `api/*` requests. Controllers therefore just `throw ValidationException::withMessages([...])` (services do the same) instead of hand-building error responses. Validation messages shown to users are written in Indonesian. A 422 carries only the **first** validation message (no `(and N more errors)` suffix), and since `APP_LOCALE=en` with no `lang/` folder, every rule on a request the tablet uses needs an explicit Indonesian entry in `messages()`.
 
 Routes are grouped in `routes/api.php` by auth posture: `auth/*` and `public/*` are open, `pos/qr-orders` and `pos/tables/{qr_code}/menu` are open (customer QR flow), `payments/*/webhook` are open (gateway callbacks), everything else sits under `auth:sanctum`.
 

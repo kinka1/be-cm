@@ -13,6 +13,7 @@ use App\Services\Pos\Sync\OrderHandler;
 use App\Services\Pos\Sync\SyncContext;
 use App\Services\Pos\Sync\SyncEntryHandler;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Exceptions;
 use Illuminate\Support\Str;
 use Laravel\Sanctum\Sanctum;
@@ -116,7 +117,58 @@ class PosSyncTest extends TestCase
         $other = Store::query()->create(['store_name' => 'Other', 'code' => 'OTHER'.uniqid(), 'is_active' => true]);
 
         $this->postJson('/api/pos/sync', ['store_id' => $other->id, 'entries' => [$this->orderEntry($context)]])
-            ->assertForbidden();
+            ->assertForbidden()
+            ->assertJsonPath('message', 'tidak memiliki akses ke toko ini');
+        $this->assertDatabaseCount('orders', 0);
+    }
+
+    public function test_sync_accepts_an_accessible_store_that_is_not_the_current_store(): void
+    {
+        $context = $this->posContext();
+        Sanctum::actingAs($context['user']);
+        $other = $this->secondStoreFor($context);
+
+        $this->sync($other, [$this->orderEntry($other)])
+            ->assertOk()
+            ->assertJsonPath('data.results.0.status', 'ok');
+
+        $this->assertDatabaseHas('orders', [
+            'store_id' => $other['store']->id,
+            'cashier_session_id' => $other['session']->id,
+        ]);
+        $this->assertSame($context['store']->id, $context['user']->fresh()->current_store_id);
+    }
+
+    public function test_validation_error_shows_only_the_first_message(): void
+    {
+        $context = $this->posContext();
+        Sanctum::actingAs($context['user']);
+
+        $this->sync($context, [
+            ['local_id' => 'bukan-uuid-1', 'type' => 'order', 'payload' => ['x' => 1]],
+            ['local_id' => 'bukan-uuid-2', 'type' => 'order', 'payload' => ['x' => 1]],
+        ])
+            ->assertStatus(422)
+            ->assertExactJson(['status' => 'gagal', 'message' => 'local_id harus berupa UUID.', 'data' => null]);
+    }
+
+    public function test_every_request_rule_has_an_indonesian_message(): void
+    {
+        $context = $this->posContext();
+        Sanctum::actingAs($context['user']);
+        $uuid = (string) Str::uuid();
+
+        $cases = [
+            'entries harus berupa daftar.' => 'bukan-daftar',
+            'Jenis entri wajib diisi.' => [['local_id' => $uuid, 'payload' => ['x' => 1]]],
+            'payload harus berupa objek.' => [['local_id' => $uuid, 'type' => 'order', 'payload' => 'x']],
+        ];
+
+        foreach ($cases as $message => $entries) {
+            $this->postJson('/api/pos/sync', ['store_id' => $context['store']->id, 'entries' => $entries])
+                ->assertStatus(422)
+                ->assertJsonPath('message', $message);
+        }
     }
 
     public function test_more_than_twenty_entries_is_invalid(): void
@@ -651,6 +703,43 @@ class PosSyncTest extends TestCase
         $entry['payload'] = array_merge($entry['payload'], ['subtotal' => $total, 'total' => $total, 'change' => 50000 - $total]);
 
         return $entry;
+    }
+
+    /**
+     * Store B: the same employee has access (employee_store) and an open session there,
+     * while the user's current_store_id stays store A.
+     */
+    private function secondStoreFor(array $context): array
+    {
+        $store = Store::query()->create(['store_name' => 'Cabang B', 'code' => 'CB'.uniqid(), 'is_active' => true]);
+        DB::table('employee_store')->insert([
+            'employee_id' => $context['employee']->id,
+            'store_id' => $store->id,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+        $category = Category::query()->create(['store_id' => $store->id, 'category_name' => 'Premium Series'.uniqid()]);
+        $product = Product::query()->create([
+            'store_id' => $store->id,
+            'product_name' => 'Americano',
+            'sku' => 'SKU'.uniqid(),
+            'category_id' => $category->id,
+            'product_type' => 'menu',
+            'unit_of_measure' => 'pcs',
+            'current_stock' => 100,
+            'selling_price' => 10000,
+            'is_active' => true,
+        ]);
+        $session = CashierSession::query()->create([
+            'store_id' => $store->id,
+            'employee_id' => $context['employee']->id,
+            'opened_by' => $context['employee']->id,
+            'opening_cash' => 500000,
+            'status' => 'open',
+            'opened_at' => now(),
+        ]);
+
+        return [...$context, 'store' => $store, 'category' => $category, 'product' => $product, 'session' => $session];
     }
 
     private function sync(array $context, array $entries)

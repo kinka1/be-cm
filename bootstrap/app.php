@@ -28,7 +28,7 @@ return Application::configure(basePath: dirname(__DIR__))
 
             return response()->json([
                 'status' => 'gagal',
-                'message' => $exception->getMessage(),
+                'message' => $exception->validator->errors()->first() ?: $exception->getMessage(),
                 'data' => null,
             ], $exception->status);
         });
