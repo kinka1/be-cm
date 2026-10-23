@@ -20,9 +20,41 @@ trait ValidatesSyncPayload
     /** Inside the MySQL TIMESTAMP range (1970-2038), e.g. a tablet clock reset to 1970. */
     private const DATE_WINDOW = ['after_or_equal:2000-01-01', 'before:2038-01-19'];
 
+    /**
+     * Shown to the cashier (spec 4.4), so every rule the handlers use has an Indonesian message.
+     * Field names stay technical (:attribute is Laravel's default display).
+     */
+    private const MESSAGES = [
+        'required' => ':attribute wajib diisi.',
+        'required_if' => ':attribute wajib diisi.',
+        'present' => ':attribute wajib dikirim.',
+        'uuid' => ':attribute harus berupa UUID.',
+        'integer' => ':attribute harus berupa bilangan bulat.',
+        'numeric' => ':attribute harus berupa angka.',
+        'string' => ':attribute harus berupa teks.',
+        'array' => ':attribute harus berupa daftar.',
+        'date' => ':attribute harus berupa tanggal.',
+        'after_or_equal' => ':attribute harus pada atau setelah :date.',
+        'before' => ':attribute harus sebelum :date.',
+        'in' => ':attribute tidak dikenal.',
+        'gt' => ':attribute harus lebih dari :value.',
+        'min' => [
+            'numeric' => ':attribute minimal :min.',
+            'string' => ':attribute minimal :min karakter.',
+            'array' => ':attribute minimal :min item.',
+            'file' => ':attribute minimal :min kilobita.',
+        ],
+        'max' => [
+            'numeric' => ':attribute maksimal :max.',
+            'string' => ':attribute maksimal :max karakter.',
+            'array' => ':attribute maksimal :max item.',
+            'file' => ':attribute maksimal :max kilobita.',
+        ],
+    ];
+
     private function validatePayload(array $payload, array $rules): array
     {
-        $validator = Validator::make($payload, $rules);
+        $validator = Validator::make($payload, $rules, self::MESSAGES);
 
         if ($validator->fails()) {
             throw new SyncRejected('invalid_payload', 'Data tidak valid: '.$validator->errors()->first());

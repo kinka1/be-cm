@@ -13,6 +13,7 @@ use App\Services\Pos\Sync\OrderHandler;
 use App\Services\Pos\Sync\SyncContext;
 use App\Services\Pos\Sync\SyncEntryHandler;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Exceptions;
 use Illuminate\Support\Str;
@@ -690,6 +691,53 @@ class PosSyncTest extends TestCase
         $second['payload']['client_order_number'] = 'T1-261011-0002';
 
         return [$this->orderEntry($context), $second];
+    }
+
+    private const MISSING = '__missing__';
+
+    public function test_invalid_payload_messages_are_in_indonesian(): void
+    {
+        $context = $this->posContext();
+        Sanctum::actingAs($context['user']);
+
+        $cases = [
+            ['ordered_at', self::MISSING, 'ordered at wajib diisi.'],
+            ['amount_paid', self::MISSING, 'amount paid wajib diisi.'],
+            ['items.0.modifiers', self::MISSING, 'items.0.modifiers wajib dikirim.'],
+            ['session_local_id', 'abc', 'session local id harus berupa UUID.'],
+            ['employee_id', 'abc', 'employee id harus berupa bilangan bulat.'],
+            ['subtotal', 'abc', 'subtotal harus berupa angka.'],
+            ['client_order_number', 123, 'client order number harus berupa teks.'],
+            ['items', 'abc', 'items harus berupa daftar.'],
+            ['ordered_at', 'besok', 'ordered at harus berupa tanggal.'],
+            ['ordered_at', '1970-01-01T00:00:00Z', 'ordered at harus pada atau setelah 2000-01-01.'],
+            ['ordered_at', '2040-01-01T00:00:00Z', 'ordered at harus sebelum 2038-01-19.'],
+            ['payment_method', 'gopay', 'payment method tidak dikenal.'],
+            ['items.0.quantity', 0, 'items.0.quantity harus lebih dari 0.'],
+            ['discount', -1, 'discount minimal 0.'],
+            ['items.0.quantity', 20000, 'items.0.quantity maksimal 10000.'],
+            ['client_order_number', str_repeat('A', 41), 'client order number maksimal 40 karakter.'],
+        ];
+
+        $entries = array_map(function (array $case) use ($context) {
+            [$path, $value] = $case;
+            $entry = $this->orderEntry($context);
+            if ($value === self::MISSING) {
+                Arr::forget($entry['payload'], $path);
+            } else {
+                data_set($entry['payload'], $path, $value);
+            }
+
+            return $entry;
+        }, $cases);
+
+        $results = $this->sync($context, $entries)->assertOk()->json('data.results');
+
+        foreach ($cases as $i => [$path, , $message]) {
+            $this->assertSame('rejected', $results[$i]['status'], "baris {$i} ({$path})");
+            $this->assertSame('invalid_payload', $results[$i]['code'], "baris {$i} ({$path})");
+            $this->assertSame('Data tidak valid: '.$message, $results[$i]['message'], "baris {$i} ({$path})");
+        }
     }
 
     private function orderEntryWithModifier(array $context, int $modifierId, int $priceDelta): array
