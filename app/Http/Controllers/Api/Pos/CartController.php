@@ -563,7 +563,7 @@ class CartController extends Controller
 
     private function cartResponse(PosCart $cart): array
     {
-        $cart->load(['items.product', 'items.modifiers']);
+        $cart->load(['items.product' => fn ($query) => $query->withTrashed(), 'items.modifiers']);
 
         $items = $cart->items->map(function (PosCartItem $item): array {
             $type = $item->item_type ?: 'menu';

@@ -237,6 +237,18 @@ class PosSyncTest extends TestCase
         ]);
     }
 
+    public function test_offline_order_for_a_soft_deleted_product_is_accepted(): void
+    {
+        $context = $this->posContext();
+        Sanctum::actingAs($context['user']);
+        $context['product']->delete();
+
+        $this->sync($context, [$this->orderEntry($context)])
+            ->assertJsonPath('data.results.0.status', 'ok');
+
+        $this->assertDatabaseHas('order_details', ['product_id' => $context['product']->id]);
+    }
+
     public function test_stock_transaction_uses_the_sale_time(): void
     {
         $context = $this->posContext();

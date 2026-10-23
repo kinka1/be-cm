@@ -1903,7 +1903,7 @@ Saat sebuah toko pertama kali dipakai di tablet, aplikasi memanggil sekali `GET 
 - `GET /pos/cashier-sessions/current` mengembalikan sesi milik akun yang login, dan tablet juga hanya memakai sesi kasir milik karyawan yang sedang login.
 - Setelah toko siap, setiap kali aplikasi dibuka atau toko diganti, tablet mengunduh ulang `GET /pos/menu` di belakang layar.
 
-**Bug backend yang perlu diperbaiki.** `CartController::cartResponse()` (`app/Http/Controllers/Api/Pos/CartController.php`, sekitar baris 564–591) membaca `$item->product->selling_price` dan `$item->product->product_name` tanpa memeriksa produk yang sudah dihapus lunak. Keranjang lama yang berisi produk terhapus membuat `GET /pos/carts` membalas 500. Akibatnya keranjang server toko itu terlewat saat persiapan tablet. Perbaikannya: muat relasi dengan `withTrashed()` supaya nama dan harga tetap ada, atau lewati item yang produknya `null`.
+**Sudah diperbaiki.** Sebelumnya `CartController::cartResponse()` membaca `$item->product->selling_price` dan `$item->product->product_name` tanpa memeriksa produk yang sudah dihapus lunak, sehingga keranjang lama berisi produk terhapus membuat `GET /pos/carts` membalas 500. Sekarang relasi produk dimuat dengan `withTrashed()`: item tetap tampil lengkap dengan nama dan harganya, dan objek `product` pada item memuat `deleted_at` (terisi bila produk sudah dihapus). Checkout keranjang semacam itu ditolak 422 dengan pesan "Produk tidak ditemukan pada toko yang dipilih".
 
 ### 18.4 Diskon
 
