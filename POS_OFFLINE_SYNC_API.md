@@ -26,6 +26,7 @@ Dokumen ini berisi semua yang dibutuhkan untuk membangun endpoint `POST /api/pos
 15. [Checklist selesai](#15-checklist-selesai)
 16. [Perbedaan dari desain induk](#16-perbedaan-dari-desain-induk)
 17. [Catatan implementasi](#17-catatan-implementasi)
+18. [Perilaku tablet terhadap backend](#18-perilaku-tablet-terhadap-backend)
 
 ## 1. Ringkasan
 
@@ -1866,3 +1867,44 @@ Hasil saat ditulis: 55 tes lulus (35 di `PosSyncTest`). `composer test` / `php a
 **Keputusan produk yang masih terbuka.** Order atau mutasi kas yang `rejected` tidak bisa diterima lagi setelah `session_close` untuk sesi itu tersinkron, karena entri ke sesi tertutup selalu `session_closed` (§4.5). Tablet harus menahan `session_close` sampai entri `rejected` sesi itu diselesaikan, atau penjualan itu dicatat manual. Alternatifnya: server menerima entri terlambat bila `ordered_at`/`created_at` ≤ `closed_at`, lalu menghitung ulang rekap dan menandai `summary_mismatch`. Ini perubahan kontrak, jadi perlu diputuskan sebelum aplikasi offline dirilis.
 
 **Belum dilakukan.** Migrasi belum dijalankan di MySQL (server lokal mati saat implementasi; DDL MySQL sudah dicek lewat grammar Laravel), uji curl §14, dan pembaruan salinan dokumen ini di repo `calon_mantoe`.
+
+## 18. Perilaku tablet terhadap backend
+
+Ditulis 23 Oktober 2026 dari aplikasi `calon_mantoe` branch `feat/offline-mode`. Kontrak §4 **tidak berubah**. Bagian ini menjelaskan cara tablet memakai endpoint, supaya perubahan di backend tidak mematahkannya.
+
+### 18.1 Respons untuk seluruh request `POST /pos/sync`
+
+| Respons | Perilaku tablet |
+|---|---|
+| Tidak ada jawaban (jaringan putus, timeout), 5xx, 408, 429 | Semua entri batch kembali antri dan dikirim ulang dengan jeda 30 detik, 1 menit, 2 menit, lalu 5 menit. Tidak dihitung sebagai percobaan, jadi tidak membuat entri masuk "perlu perhatian" |
+| 401 | Token dihapus dan kasir kembali ke halaman login. Antrian tetap di tablet dan dikirim setelah login ulang |
+| 4xx lain, misalnya `422` "user belum terhubung ke employee" atau `403` "tidak memiliki akses ke toko ini" | Dianggap **penolakan untuk akun ini**. Entri tetap antri dan dicoba lagi. Logout dan ganti toko diizinkan walau masih ada antrian, lalu kasir diberi tahu bahwa data tetap tersimpan di tablet sampai akun yang diterima server masuk |
+
+`message` pada respons 4xx ditampilkan ke kasir apa adanya, jadi tulis sebagai kalimat bahasa Indonesia yang bisa dipahami kasir.
+
+Hasil `retry` per entri (§4.4) dihitung terpisah: setelah 8 kali `retry` berturut-turut, entri masuk "perlu perhatian" dengan tombol "Coba lagi" dan "Abaikan", tetapi tetap dikirim.
+
+### 18.2 Toko pada request
+
+- Setiap putaran, tablet mengirim antrian toko aktif lebih dulu, lalu antrian toko lain yang masih tersimpan di tablet (misalnya data sebelum `current_store_id` akun berubah dari perangkat lain). Setiap request memakai `store_id` toko pemilik data.
+- Karena itu backend harus memeriksa `store_id` terhadap toko yang **boleh diakses** akun (`EnsureStoreAccess`), bukan terhadap `current_store_id`. Kalau akun tidak punya akses (403), tablet mencoba lagi di setiap putaran sampai akun yang berhak masuk.
+- Tablet tidak memanggil `POST /pos/sync` selama tidak ada akun yang login.
+
+### 18.3 Persiapan awal toko
+
+Saat sebuah toko pertama kali dipakai di tablet, aplikasi memanggil sekali `GET /pos/menu` (semua halaman), `GET /pos/cashier-sessions/current`, dan `GET /pos/carts`.
+
+| Kondisi | Perilaku tablet |
+|---|---|
+| Menu atau sesi kasir gagal | Persiapan gagal. Layar "Siapkan mode offline" menampilkan pesan dan kode HTTP-nya, dengan tombol Coba Lagi, Ganti Store, dan Keluar |
+| `GET /pos/carts` tidak terjawab, atau membalas 408, 429, 502, 503, 504 | Persiapan gagal dan diulang, supaya keranjang server tidak hilang |
+| `GET /pos/carts` membalas error lain (500 atau 4xx) | Toko tetap disiapkan **tanpa** keranjang server, dan kasir diberi tahu. Keranjang itu tidak diimpor lagi |
+
+- `GET /pos/cashier-sessions/current` mengembalikan sesi milik akun yang login, dan tablet juga hanya memakai sesi kasir milik karyawan yang sedang login.
+- Setelah toko siap, setiap kali aplikasi dibuka atau toko diganti, tablet mengunduh ulang `GET /pos/menu` di belakang layar.
+
+**Bug backend yang perlu diperbaiki.** `CartController::cartResponse()` (`app/Http/Controllers/Api/Pos/CartController.php`, sekitar baris 564–591) membaca `$item->product->selling_price` dan `$item->product->product_name` tanpa memeriksa produk yang sudah dihapus lunak. Keranjang lama yang berisi produk terhapus membuat `GET /pos/carts` membalas 500. Akibatnya keranjang server toko itu terlewat saat persiapan tablet. Perbaikannya: muat relasi dengan `withTrashed()` supaya nama dan harga tetap ada, atau lewati item yang produknya `null`.
+
+### 18.4 Diskon
+
+Diskon persen dihitung di tablet dan boleh desimal (misalnya 7,5%), lalu dikirim sebagai `discount` dalam **rupiah bulat**. Server tidak pernah menerima persentase. Aturan hitungan §4.3 tetap berlaku.
