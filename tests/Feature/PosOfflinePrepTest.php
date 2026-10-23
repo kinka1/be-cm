@@ -36,7 +36,8 @@ class PosOfflinePrepTest extends TestCase
             ->assertJsonPath('data.0.id', $cart->id)
             ->assertJsonPath('data.0.items.0.product_name', 'Americano')
             ->assertJsonPath('data.0.items.0.unit_price', 10000)
-            ->assertJsonPath('data.0.items.0.subtotal', 20000);
+            ->assertJsonPath('data.0.items.0.subtotal', 20000)
+            ->assertJsonPath('data.0.items.0.product.deleted_at', fn ($value) => $value !== null);
     }
 
     public function test_checkout_of_a_cart_with_a_deleted_product_is_refused_with_a_message(): void

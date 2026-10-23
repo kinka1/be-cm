@@ -1854,7 +1854,7 @@ Ditulis setelah implementasi (11 Oktober 2026). Kontrak API §4 **tidak berubah*
 | §8.5 hash payload | Payload dikanonikkan (key objek diurutkan, urutan list tetap) sebelum di-hash | Urutan key JSON tidak bermakna. Tanpa ini, kiriman ulang dengan urutan key berbeda ditolak `local_id_reused`, sehingga kasir terdorong menginput ulang penjualan |
 | §9 validasi payload | Batas atas uang `1.000.000.000.000`, kuantitas `10.000`, dan tanggal antara `2000-01-01` dan `2038-01-19` | Nilai di luar tipe kolom (mis. jam tablet ter-reset ke 1970 masuk kolom TIMESTAMP) membuat insert gagal di setiap kiriman ulang dan memacetkan antrian. Kini ditolak `invalid_payload` |
 | §12.2 tes | Ditambah tes untuk kode hasil yang belum diuji, modifier toko lain, sesi tertutup, "Coba lagi" setelah diperbaiki, error di tengah batch, item manual, pembayaran non-tunai, diskon > subtotal, dan waktu transaksi stok. Tes pencarian diperkuat dengan dua order | Tes versi panduan untuk pencarian tetap lulus walau filter belum ada |
-| §4.4 pesan `invalid_payload` | Berbahasa Indonesia untuk semua aturan validasi, nama field teknis tetap (mis. `ordered at`, `items.0.quantity`) | Pesan per entri ditampilkan ke kasir, tetapi bawaan Laravel berbahasa Inggris. Format `Data tidak valid: <pesan pertama>` dan kode hasil tidak berubah |
+| §4.5 pesan `invalid_payload` | Berbahasa Indonesia untuk semua aturan validasi, nama field teknis tetap (mis. `ordered at`, `items.0.quantity`) | Pesan per entri ditampilkan ke kasir, tetapi bawaan Laravel berbahasa Inggris. Format `Data tidak valid: <pesan pertama>` dan kode hasil tidak berubah |
 
 **Menjalankan tes.** `php.ini` lokal belum mengaktifkan `pdo_sqlite` (DLL-nya ada). Tanpa mengubah `php.ini`:
 
@@ -1863,7 +1863,7 @@ php -d extension=pdo_sqlite vendor/bin/phpunit --filter PosSyncTest
 php -d extension=pdo_sqlite vendor/bin/phpunit
 ```
 
-Hasil saat ditulis: 63 tes lulus (40 di `PosSyncTest`). `composer test` / `php artisan test` baru bisa dipakai setelah `extension=pdo_sqlite` diaktifkan di `php.ini`.
+Hasil saat ditulis: 63 tes lulus (42 di `PosSyncTest`). `composer test` / `php artisan test` baru bisa dipakai setelah `extension=pdo_sqlite` diaktifkan di `php.ini`.
 
 **Keputusan produk yang masih terbuka.** Order atau mutasi kas yang `rejected` tidak bisa diterima lagi setelah `session_close` untuk sesi itu tersinkron, karena entri ke sesi tertutup selalu `session_closed` (§4.5). Tablet harus menahan `session_close` sampai entri `rejected` sesi itu diselesaikan, atau penjualan itu dicatat manual. Alternatifnya: server menerima entri terlambat bila `ordered_at`/`created_at` ≤ `closed_at`, lalu menghitung ulang rekap dan menandai `summary_mismatch`. Ini perubahan kontrak, jadi perlu diputuskan sebelum aplikasi offline dirilis.
 

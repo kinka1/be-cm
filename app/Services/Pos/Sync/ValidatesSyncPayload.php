@@ -21,8 +21,9 @@ trait ValidatesSyncPayload
     private const DATE_WINDOW = ['after_or_equal:2000-01-01', 'before:2038-01-19'];
 
     /**
-     * Shown to the cashier (spec 4.4), so every rule the handlers use has an Indonesian message.
+     * Shown to the cashier (spec 4.5), so every rule the handlers use has an Indonesian message.
      * Field names stay technical (:attribute is Laravel's default display).
+     * Guard for new rules: test_invalid_payload_messages_are_in_indonesian (PosSyncTest).
      */
     private const MESSAGES = [
         'required' => ':attribute wajib diisi.',
