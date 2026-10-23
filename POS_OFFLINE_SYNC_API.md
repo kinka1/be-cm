@@ -1879,33 +1879,33 @@ Ditulis 23 Oktober 2026 dari aplikasi `calon_mantoe` branch `feat/offline-mode`.
 |---|---|
 | Tidak ada jawaban (jaringan putus, timeout), 5xx, 408, 429 | Semua entri batch kembali antri dan dikirim ulang dengan jeda 30 detik, 1 menit, 2 menit, lalu 5 menit. Tidak dihitung sebagai percobaan, jadi tidak membuat entri masuk "perlu perhatian" |
 | 401 | Token dihapus dan kasir kembali ke halaman login. Antrian tetap di tablet dan dikirim setelah login ulang |
-| 4xx lain, misalnya `422` "user belum terhubung ke employee" atau `403` "tidak memiliki akses ke toko ini" | Dianggap **penolakan untuk akun ini**. Entri tetap antri dan dicoba lagi. Logout dan ganti toko diizinkan walau masih ada antrian, lalu kasir diberi tahu bahwa data tetap tersimpan di tablet sampai akun yang diterima server masuk |
+| 4xx lain, misalnya `422` "user belum terhubung ke employee" atau `403` "tidak memiliki akses ke toko ini" | Dianggap **penolakan untuk akun ini**. Entri tetap antri dan dicoba lagi. Logout dan ganti toko diizinkan walau masih ada antrian. Setelah **logout**, kasir diberi tahu bahwa data tetap tersimpan di tablet sampai akun yang diterima server masuk. Setelah ganti toko, data itu menjadi antrian toko lain (§18.2) dan terlihat di panel Sinkronisasi sebagai "Data toko lain" |
 
-`message` pada respons 4xx ditampilkan ke kasir apa adanya, jadi tulis sebagai kalimat bahasa Indonesia yang bisa dipahami kasir.
+Pesan respons 4xx ditampilkan ke kasir apa adanya: pesan pertama di `errors` bila ada, kalau tidak `message`. Karena itu tulis sebagai kalimat bahasa Indonesia yang bisa dipahami kasir.
 
 Hasil `retry` per entri (§4.4) dihitung terpisah: setelah 8 kali `retry` berturut-turut, entri masuk "perlu perhatian" dengan tombol "Coba lagi" dan "Abaikan", tetapi tetap dikirim.
 
 ### 18.2 Toko pada request
 
-- Setiap putaran, tablet mengirim antrian toko aktif lebih dulu, lalu antrian toko lain yang masih tersimpan di tablet (misalnya data sebelum `current_store_id` akun berubah dari perangkat lain). Setiap request memakai `store_id` toko pemilik data.
+- Setiap putaran, tablet mengirim antrian toko aktif lebih dulu, lalu antrian toko lain yang masih tersimpan di tablet (misalnya data sebelum `current_store_id` akun berubah dari perangkat lain, atau sebelum ganti toko). Antrian toko lain dilewati bila putaran itu gagal karena jaringan atau token ditolak. Setiap request memakai `store_id` toko pemilik data.
 - Karena itu backend harus memeriksa `store_id` terhadap toko yang **boleh diakses** akun (`EnsureStoreAccess`), bukan terhadap `current_store_id`. Kalau akun tidak punya akses (403), tablet mencoba lagi di setiap putaran sampai akun yang berhak masuk.
-- Tablet tidak memanggil `POST /pos/sync` selama tidak ada akun yang login.
+- Tablet tidak memulai `POST /pos/sync` selama tidak ada akun yang login. Kalau kasir logout saat sinkron berjalan, tablet berhenti sebelum batch berikutnya; hanya request yang sudah terkirim sebelum logout yang tetap selesai.
 
 ### 18.3 Persiapan awal toko
 
-Saat sebuah toko pertama kali dipakai di tablet, aplikasi memanggil sekali `GET /pos/menu` (semua halaman), `GET /pos/cashier-sessions/current`, dan `GET /pos/carts`.
+Saat sebuah toko pertama kali dipakai di tablet, aplikasi memanggil sekali `GET /pos/menu` (semua halaman, `per_page=100`), `GET /categories`, `GET /pos/cashier-sessions/current`, dan `GET /pos/carts`, semuanya dengan `store_id` toko itu.
 
 | Kondisi | Perilaku tablet |
 |---|---|
-| Menu atau sesi kasir gagal | Persiapan gagal. Layar "Siapkan mode offline" menampilkan pesan dan kode HTTP-nya, dengan tombol Coba Lagi, Ganti Store, dan Keluar |
+| Menu, kategori, atau sesi kasir gagal | Persiapan gagal. Layar "Siapkan mode offline" menampilkan pesannya (dengan kode HTTP bila ada), dengan tombol Coba Lagi, Ganti Store, dan Keluar |
 | `GET /pos/carts` tidak terjawab, atau membalas 408, 429, 502, 503, 504 | Persiapan gagal dan diulang, supaya keranjang server tidak hilang |
 | `GET /pos/carts` membalas error lain (500 atau 4xx) | Toko tetap disiapkan **tanpa** keranjang server, dan kasir diberi tahu. Keranjang itu tidak diimpor lagi |
 
 - `GET /pos/cashier-sessions/current` mengembalikan sesi milik akun yang login, dan tablet juga hanya memakai sesi kasir milik karyawan yang sedang login.
-- Setelah toko siap, setiap kali aplikasi dibuka atau toko diganti, tablet mengunduh ulang `GET /pos/menu` di belakang layar.
+- Setelah toko siap, setiap kali aplikasi dibuka, akun berganti, atau toko diganti, tablet mengunduh ulang `GET /pos/menu` dan `GET /categories` di belakang layar. Tombol "Cek & Sinkronkan" juga melakukannya, dan memakai `GET /me` untuk mengukur latensi.
 
 **Sudah diperbaiki.** Sebelumnya `CartController::cartResponse()` membaca `$item->product->selling_price` dan `$item->product->product_name` tanpa memeriksa produk yang sudah dihapus lunak, sehingga keranjang lama berisi produk terhapus membuat `GET /pos/carts` membalas 500. Sekarang relasi produk dimuat dengan `withTrashed()`: item tetap tampil lengkap dengan nama dan harganya, dan objek `product` pada item memuat `deleted_at` (terisi bila produk sudah dihapus). Checkout keranjang semacam itu ditolak 422 dengan pesan "Produk tidak ditemukan pada toko yang dipilih".
 
 ### 18.4 Diskon
 
-Diskon persen dihitung di tablet dan boleh desimal (misalnya 7,5%), lalu dikirim sebagai `discount` dalam **rupiah bulat**. Server tidak pernah menerima persentase. Aturan hitungan §4.3 tetap berlaku.
+Diskon persen dihitung di tablet dan boleh desimal (misalnya 7,5%), lalu dikirim sebagai `discount` dalam **rupiah bulat**. Server tidak pernah menerima persentase. Persen yang formatnya salah (misalnya "7,,5") atau lebih dari 100% membuat tombol bayar nonaktif, jadi tidak pernah terkirim. Aturan hitungan §4.3 tetap berlaku.
