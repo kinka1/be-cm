@@ -303,7 +303,7 @@ Respons non-200:
 
 | HTTP | Kapan | Isi |
 |---|---|---|
-| 401 | Token tidak valid | Bawaan Sanctum |
+| 401 | Token tidak ada, tidak valid, atau sudah dihapus | `{status:"gagal", message:"belum login atau token tidak valid", data:null}`, juga tanpa header `Accept: application/json` |
 | 403 | `store_id` tidak boleh diakses | `{status:"gagal", message:"tidak memiliki akses ke toko ini"}` dari `EnsureStoreAccess` |
 | 422 | Bentuk request salah, misalnya lebih dari 20 entri, `local_id` bukan UUID, atau user tanpa `employee_id` | `{status:"gagal", message:"…", data:null}` |
 
