@@ -772,6 +772,8 @@ List:
 GET /api/pos/orders?store_id=1&payment_status=paid
 ```
 
+Tanpa `date` dan tanpa `search`, list ini hanya berisi order **hari ini** (zona waktu `Asia/Jakarta`). Endpoint ini tidak dipaginasi, dan riwayat penuh toko yang ramai (belasan ribu order) membuat server kehabisan memori. Untuk tanggal lain kirim `date=YYYY-MM-DD`. Untuk seluruh riwayat pakai `GET /api/pos/orders/paginated`.
+
 Detail:
 
 ```http

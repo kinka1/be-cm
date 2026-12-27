@@ -12,6 +12,12 @@ class OrderController extends Controller
 {
     public function index(Request $request): JsonResponse
     {
+        // This list is unpaginated: a busy store's whole history (16k+ orders) exhausted PHP
+        // memory and returned 500. Full history belongs to `orders/paginated`.
+        if (! $request->filled('date') && ! $request->filled('search')) {
+            $request->merge(['date' => now()->toDateString()]);
+        }
+
         return response()->json([
             'status' => 'sukses',
             'message' => 'ok',

@@ -1396,7 +1396,7 @@ if ($search !== '') {
 }
 ```
 
-Filter ini berlaku untuk `GET /pos/orders` dan `GET /pos/orders/paginated`.
+Filter ini berlaku untuk `GET /pos/orders` dan `GET /pos/orders/paginated`. Di `GET /pos/orders`, `search` juga menonaktifkan default `date` = hari ini, sehingga struk dari hari sebelumnya tetap bisa dicari.
 
 ## 12. Langkah 8 — Tes
 

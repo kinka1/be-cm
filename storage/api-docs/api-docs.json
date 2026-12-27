@@ -4660,7 +4660,7 @@
                 "tags": [
                     "POS"
                 ],
-                "summary": "List POS orders without pagination",
+                "summary": "List POS orders without pagination (defaults to today)",
                 "operationId": "36a139b408ce1387323718944e17a716",
                 "parameters": [
                     {
@@ -4690,7 +4690,7 @@
                     {
                         "name": "date",
                         "in": "query",
-                        "description": "Filter orders by order_date. Format: YYYY-MM-DD.",
+                        "description": "Filter orders by order_date. Format: YYYY-MM-DD. Defaults to today (Asia/Jakarta) when both date and search are empty; use /api/pos/orders/paginated for full history.",
                         "required": false,
                         "schema": {
                             "type": "string",
@@ -4701,7 +4701,7 @@
                     {
                         "name": "search",
                         "in": "query",
-                        "description": "Partial match on order_number or client_order_number (temporary number printed by an offline tablet).",
+                        "description": "Partial match on order_number or client_order_number (temporary number printed by an offline tablet). When set without date, all days are searched.",
                         "required": false,
                         "schema": {
                             "type": "string",
