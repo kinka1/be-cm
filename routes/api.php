@@ -140,6 +140,7 @@ Route::prefix('pos')->group(function () {
         Route::delete('modifiers/{modifier}', [ModifierController::class, 'destroy']);
         Route::post('categories/{category}/modifiers', [ModifierController::class, 'assignToCategory']);
         Route::get('menu', [MenuController::class, 'index']);
+        Route::get('menu/version', [MenuController::class, 'version']);
         Route::get('carts', [CartController::class, 'index']);
         Route::post('carts', [CartController::class, 'store']);
         Route::get('carts/{cart}', [CartController::class, 'showCart']);

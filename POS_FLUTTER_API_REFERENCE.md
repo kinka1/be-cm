@@ -279,6 +279,35 @@ Query parameter:
 
 Response `200` berisi pagination produk pada `data.data`.
 
+### Versi Menu
+
+```http
+GET /api/pos/menu/version?store_id=1
+```
+
+Auth: Bearer token. Tanpa `store_id`, backend memakai `current_store_id` user.
+
+Response `200`:
+
+```json
+{
+  "status": "sukses",
+  "message": "ok",
+  "data": {
+    "store_id": 1,
+    "version": "5f1c0d6c3c2b1f0e7a9d8b4c2e6f1a3b5d7c9e0f",
+    "changed_at": "2026-12-27T02:15:00.000000Z"
+  }
+}
+```
+
+- Bandingkan `version` dengan yang terakhir disimpan, cukup **sama atau beda**. Isinya tidak bermakna.
+- Versi berubah bila produk menu, kategori, modifier, atau pemasangan modifier ke kategori di toko itu berubah. Stok, bahan, resep, dan toko lain tidak mengubahnya.
+- Kalau beda, unduh ulang `GET /api/pos/menu` (semua halaman, `per_page=100`) dan `GET /api/categories`, lalu simpan `version` baru.
+- `changed_at` (UTC, bisa `null`) hanya untuk tampilan atau debug.
+
+Panggil tiap 15 detik selama kasir login dan saat aplikasi kembali dari latar belakang. Detail lengkap ada di `POS_MENU_VERSION_API.md`.
+
 ## Create Cashier Order
 
 Flutter bisa langsung checkout lewat endpoint ini, atau memakai endpoint cart di bawah. Jika memakai cart backend, gunakan `POST /api/pos/cart/checkout`.

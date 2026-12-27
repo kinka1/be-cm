@@ -2709,6 +2709,33 @@
                 }
             }
         },
+        "/api/pos/menu/version": {
+            "get": {
+                "tags": [
+                    "POS"
+                ],
+                "summary": "Menu version for a store, to tell whether the POS menu changed",
+                "operationId": "6d197e0401448e1209e24f069452599b",
+                "parameters": [
+                    {
+                        "name": "store_id",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK"
+                    },
+                    "403": {
+                        "description": "Store not accessible"
+                    }
+                }
+            }
+        },
         "/api/public/pos/menu": {
             "get": {
                 "tags": [

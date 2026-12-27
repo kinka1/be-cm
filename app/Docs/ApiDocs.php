@@ -485,6 +485,22 @@ class ApiDocs
     }
 
     #[OA\Get(
+        path: '/api/pos/menu/version',
+        summary: 'Menu version for a store, to tell whether the POS menu changed',
+        tags: ['POS'],
+        parameters: [
+            new OA\Parameter(name: 'store_id', in: 'query', required: false, schema: new OA\Schema(type: 'integer')),
+        ],
+        responses: [
+            new OA\Response(response: 200, description: 'OK'),
+            new OA\Response(response: 403, description: 'Store not accessible'),
+        ]
+    )]
+    public function posMenuVersion(): void
+    {
+    }
+
+    #[OA\Get(
         path: '/api/public/pos/menu',
         summary: 'Public list active POS menu without authentication',
         tags: ['Public'],
